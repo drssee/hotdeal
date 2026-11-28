@@ -47,23 +47,31 @@ public class PollRecorder {
     }
 
     @Transactional
-    public List<SavedPost> recordSuccess(long sourceId, List<ParsedPost> parsedPosts) {
+    public void recordFailure(long sourceId, PollFailure failure) {
+        record(sourceId, List.of(), failure);
+    }
+
+    /**
+     * 받은 글을 저장하고 일정을 반영한다.
+     *
+     * @param failure 성공이면 null. 누락 복구 중 다음 페이지에서 막혔다면 그 실패:
+     *                이미 받은 페이지의 글은 살리고, 차단 신호는 백오프에 반영한다
+     */
+    @Transactional
+    public List<SavedPost> record(long sourceId, List<ParsedPost> parsedPosts, PollFailure failure) {
         Source source = sourceRepository.findById(sourceId).orElseThrow();
         List<NewPost> posts = parsedPosts.stream()
                 .map(parsed -> toNewPost(sourceId, parsed))
                 .flatMap(Optional::stream)
                 .toList();
         List<SavedPost> saved = postService.saveNewPosts(posts);
-        source.applySchedule(backoffPolicy().afterSuccess(source.getBaseIntervalSec(), clock.instant()));
-        return saved;
-    }
-
-    @Transactional
-    public void recordFailure(long sourceId, PollFailure failure) {
-        Source source = sourceRepository.findById(sourceId).orElseThrow();
         Instant now = clock.instant();
-        source.applySchedule(backoffPolicy().afterFailure(failure, source.getBaseIntervalSec(),
-                source.getCurrentIntervalSec(), source.getConsecutiveFailures(), now));
+        BackoffPolicy policy = backoffPolicy();
+        source.applySchedule(failure == null
+                ? policy.afterSuccess(source.getBaseIntervalSec(), now)
+                : policy.afterFailure(failure, source.getBaseIntervalSec(), source.getCurrentIntervalSec(),
+                        source.getConsecutiveFailures(), now));
+        return saved;
     }
 
     /** 수집 제외 카테고리(공지 등) 글은 empty. */

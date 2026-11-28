@@ -2,6 +2,7 @@ package com.example.hotdeal.source.infrastructure.parser;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
@@ -40,6 +41,12 @@ public class FmkoreaHtmlParser implements PostListParser {
     @Override
     public String sourceCode() {
         return SOURCE_CODE;
+    }
+
+    /** 확인 필요: 2페이지 주소 형식은 차단 중이라 실제 응답으로 확인하지 못했다 (일반적인 ?page=n 형식). */
+    @Override
+    public Optional<String> pageUrl(String firstPageUrl, int page) {
+        return Optional.of(PostListParser.withQueryParam(firstPageUrl, "page", page));
     }
 
     @Override

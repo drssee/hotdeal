@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.hotdeal.post.domain.ClassifiedBy;
 import com.example.hotdeal.post.domain.Post;
 import com.example.hotdeal.post.infrastructure.PostRepository;
+import com.example.hotdeal.setting.application.SettingService;
+import com.example.hotdeal.setting.domain.SettingKey;
 import com.example.hotdeal.source.application.PollResult.Status;
 import com.example.hotdeal.source.domain.PollFailure;
 import com.example.hotdeal.source.domain.Source;
@@ -58,8 +60,12 @@ class SourcePollerTest {
     @Autowired
     Clock clock;
 
+    @Autowired
+    SettingService settingService;
+
     long sourceId;
     String originalUrl;
+    int originalMaxRecoveryPages;
 
     @BeforeEach
     void pointSourceToStub() {
@@ -67,19 +73,136 @@ class SourcePollerTest {
         Source source = sourceRepository.findByCode(CODE).orElseThrow();
         sourceId = source.getId();
         originalUrl = source.getUrl();
+        originalMaxRecoveryPages = source.getMaxRecoveryPages();
         updateSource("url = ?", server.url(PATH));
+        settingService.set(SettingKey.POLLING_RECOVERY_PAGE_DELAY_MILLIS, "0");
     }
 
     @AfterEach
     void cleanUp() {
         server.close();
         jdbcClient.sql("DELETE FROM posts").update();
+        jdbcClient.sql("DELETE FROM settings").update();
         // 행을 지우면 안 된다: ShedLock은 한 번 만든 락 행을 기억하고 이후 UPDATE만 하므로, 지우면 다시 락을 못 잡는다
         jdbcClient.sql("UPDATE shedlock SET lock_until = UTC_TIMESTAMP(3) - INTERVAL 1 SECOND").update();
         jdbcClient.sql("DELETE FROM source_categories WHERE status = 'UNMAPPED'").update();
         updateSource("""
                 url = ?, enabled = TRUE, current_interval_sec = base_interval_sec,
-                consecutive_failures = 0, next_poll_at = NULL""", originalUrl);
+                consecutive_failures = 0, next_poll_at = NULL, max_recovery_pages = ?""",
+                originalUrl, originalMaxRecoveryPages);
+    }
+
+    @Test
+    @DisplayName("누락 복구: 1페이지가 전부 새 글이면 다음 페이지를 읽고, 본 글이 나온 페이지에서 멈춘다 (#10)")
+    void recoversUntilSeenPost() {
+        // given: 장애 전에 100~91번을 봤다
+        seenPosts(100, 91);
+        // 멈춘 사이 130~101번이 올라와 1~3페이지를 채웠고, 3페이지 끝에 본 글(100~96)이 있다
+        serve(PATH, ruliwebPage(130, 121));
+        serve(PATH + "?page=2", ruliwebPage(120, 111));
+        serve(PATH + "?page=3", ruliwebPage(110, 96));
+        serve(PATH + "?page=4", ruliwebPage(95, 86));
+
+        // when
+        PollResult result = poller.pollIfDue(sourceId, CODE);
+
+        // then
+        assertThat(result).isEqualTo(new PollResult(Status.SUCCEEDED, null, 30));
+        assertThat(server.hits(PATH + "?page=3")).isEqualTo(1);
+        assertThat(server.hits(PATH + "?page=4")).isZero();
+        assertThat(postRepository.findBySourceIdAndExternalId(sourceId, "101")).isPresent();
+    }
+
+    @Test
+    @DisplayName("누락 복구: 처음 수집하는 소스는 1페이지가 전부 새 글이어도 다음 페이지를 읽지 않는다")
+    void noRecoveryOnFirstCollection() {
+        // given
+        serve(PATH, ruliwebPage(30, 21));
+        serve(PATH + "?page=2", ruliwebPage(20, 11));
+
+        // when
+        poller.pollIfDue(sourceId, CODE);
+
+        // then
+        assertThat(server.hits(PATH + "?page=2")).isZero();
+        assertThat(postRepository.count()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("누락 복구: 1페이지에 본 글이 있으면(평소 폴링) 다음 페이지를 읽지 않는다")
+    void noRecoveryWhenFirstPageHasSeenPost() {
+        // given
+        seenPosts(100, 91);
+        serve(PATH, ruliwebPage(105, 96));
+        serve(PATH + "?page=2", ruliwebPage(95, 86));
+
+        // when
+        PollResult result = poller.pollIfDue(sourceId, CODE);
+
+        // then
+        assertThat(result.newPostCount()).isEqualTo(5);
+        assertThat(server.hits(PATH + "?page=2")).isZero();
+    }
+
+    @Test
+    @DisplayName("누락 복구: 본 글이 안 나와도 최대 복구 페이지 수까지만 읽는다")
+    void stopsAtMaxRecoveryPages() {
+        // given: 1페이지 + 2장까지
+        seenPosts(100, 91);
+        updateSource("max_recovery_pages = 2");
+        serve(PATH, ruliwebPage(160, 151));
+        serve(PATH + "?page=2", ruliwebPage(150, 141));
+        serve(PATH + "?page=3", ruliwebPage(140, 131));
+        serve(PATH + "?page=4", ruliwebPage(130, 121));
+
+        // when
+        PollResult result = poller.pollIfDue(sourceId, CODE);
+
+        // then
+        assertThat(result).isEqualTo(new PollResult(Status.SUCCEEDED, null, 30));
+        assertThat(server.hits(PATH + "?page=4")).isZero();
+    }
+
+    @Test
+    @DisplayName("누락 복구 중 차단되면 받은 페이지까지 저장하고 간격을 늘린다")
+    void blockedDuringRecovery() {
+        // given
+        seenPosts(100, 91);
+        serve(PATH, ruliwebPage(130, 121));
+        server.respond(PATH + "?page=2", 430, "", HTML);
+
+        // when
+        PollResult result = poller.pollIfDue(sourceId, CODE);
+
+        // then
+        assertThat(result).isEqualTo(new PollResult(Status.FAILED, PollFailure.BLOCKED, 10));
+        assertThat(postRepository.findBySourceIdAndExternalId(sourceId, "130")).isPresent();
+        assertThat(source().getCurrentIntervalSec()).isEqualTo(BASE_INTERVAL_SEC * 2);
+    }
+
+    /** 장애 전 폴링으로 본 글을 만든다. */
+    private void seenPosts(int fromId, int toId) {
+        serve(PATH, ruliwebPage(fromId, toId));
+        poller.pollIfDue(sourceId, CODE);
+        makeDue();
+    }
+
+    private void serve(String pathAndQuery, String body) {
+        server.respond(pathAndQuery, 200, body, HTML);
+    }
+
+    /** 루리웹 모바일 목록 형식의 최소 페이지. 글번호 fromId → toId 내림차순. */
+    private static String ruliwebPage(int fromId, int toId) {
+        StringBuilder html = new StringBuilder("<html><body><table>");
+        for (int id = fromId; id >= toId; id--) {
+            html.append("""
+                    <tr class="table_body default_list blocktarget"><td class="subject block">
+                    <a class="cate_label" href="https://m.ruliweb.com/market/board/1020?cate=12">[음식]</a>
+                    <a class="subject_link deco" href="https://m.ruliweb.com/market/board/1020/read/%d?">글 %d</a>
+                    <span class="time">2026.11.27</span></td></tr>
+                    """.formatted(id, id));
+        }
+        return html.append("</table></body></html>").toString();
     }
 
     @Test

@@ -60,6 +60,13 @@ class RuliwebHtmlParserTest {
     }
 
     @Test
+    @DisplayName("n페이지 주소는 page=n (#10)")
+    void pageUrl() {
+        assertThat(parser.pageUrl("https://m.ruliweb.com/market/board/1020", 2))
+                .hasValue("https://m.ruliweb.com/market/board/1020?page=2");
+    }
+
+    @Test
     @DisplayName("글 행이 없는 응답은 SourceParseException")
     void noRows() {
         assertThatThrownBy(() -> parser.parse("<html><body>점검 중</body></html>"))

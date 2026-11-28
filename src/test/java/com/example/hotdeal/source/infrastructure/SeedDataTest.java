@@ -39,6 +39,15 @@ class SeedDataTest {
     }
 
     @Test
+    @DisplayName("펨코는 고빈도 차단(430) 때문에 기본 주기가 300초다")
+    void fmkoreaInterval() {
+        Source fmkorea = sourceRepository.findByCode("FMKOREA").orElseThrow();
+
+        assertThat(fmkorea.getBaseIntervalSec()).isEqualTo(300);
+        assertThat(fmkorea.getCurrentIntervalSec()).isEqualTo(300);
+    }
+
+    @Test
     @DisplayName("'기타' 카테고리가 고정 ID로 존재한다 (#3)")
     void etcCategoryExists() {
         Category etc = categoryRepository.findById(Category.ETC_ID).orElseThrow();

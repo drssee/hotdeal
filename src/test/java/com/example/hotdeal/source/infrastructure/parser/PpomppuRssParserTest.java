@@ -56,6 +56,12 @@ class PpomppuRssParserTest {
     }
 
     @Test
+    @DisplayName("RSS는 다음 페이지가 없어 복구용 페이지 주소가 없다 (#10)")
+    void noPageUrl() {
+        assertThat(parser.pageUrl("https://www.ppomppu.co.kr/rss.php?id=ppomppu", 2)).isEmpty();
+    }
+
+    @Test
     @DisplayName("RSS가 아닌 응답(차단 페이지 등)은 SourceParseException")
     void invalidBody() {
         assertThatThrownBy(() -> parser.parse("<html><body>Access Denied</body></html>"))

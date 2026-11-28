@@ -57,6 +57,13 @@ class ClienHtmlParserTest {
     }
 
     @Test
+    @DisplayName("클리앙은 페이지를 0부터 세므로 2페이지는 po=1 (#10)")
+    void pageUrl() {
+        assertThat(parser.pageUrl("https://www.clien.net/service/board/jirum", 2))
+                .hasValue("https://www.clien.net/service/board/jirum?po=1");
+    }
+
+    @Test
     @DisplayName("글 행이 없는 응답은 SourceParseException")
     void noRows() {
         assertThatThrownBy(() -> parser.parse("<html><body></body></html>"))

@@ -1,6 +1,7 @@
 package com.example.hotdeal.source.infrastructure.parser;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
@@ -26,6 +27,12 @@ public class ClienHtmlParser implements PostListParser {
     @Override
     public String sourceCode() {
         return SOURCE_CODE;
+    }
+
+    /** 클리앙은 페이지를 0부터 센다 (po=1 이 2페이지, 실제 확인). */
+    @Override
+    public Optional<String> pageUrl(String firstPageUrl, int page) {
+        return Optional.of(PostListParser.withQueryParam(firstPageUrl, "po", page - 1));
     }
 
     @Override

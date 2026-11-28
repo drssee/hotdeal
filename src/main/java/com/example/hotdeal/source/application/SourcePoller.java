@@ -2,6 +2,7 @@ package com.example.hotdeal.source.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.example.hotdeal.post.application.PostService.SavedPost;
+import com.example.hotdeal.post.infrastructure.PostRepository;
 import com.example.hotdeal.setting.application.SettingService;
 import com.example.hotdeal.setting.domain.SettingKey;
 import com.example.hotdeal.source.domain.ParsedPost;
@@ -38,6 +40,7 @@ public class SourcePoller {
     private static final String LOCK_NAME_PREFIX = "poll-source-";
 
     private final SourceRepository sourceRepository;
+    private final PostRepository postRepository;
     private final SourceFetcher sourceFetcher;
     private final PostListParsers parsers;
     private final PollRecorder pollRecorder;
@@ -45,10 +48,11 @@ public class SourcePoller {
     private final SettingService settingService;
     private final Clock clock;
 
-    public SourcePoller(SourceRepository sourceRepository, SourceFetcher sourceFetcher, PostListParsers parsers,
-                        PollRecorder pollRecorder, LockingTaskExecutor lockingTaskExecutor,
+    public SourcePoller(SourceRepository sourceRepository, PostRepository postRepository, SourceFetcher sourceFetcher,
+                        PostListParsers parsers, PollRecorder pollRecorder, LockingTaskExecutor lockingTaskExecutor,
                         SettingService settingService, Clock clock) {
         this.sourceRepository = sourceRepository;
+        this.postRepository = postRepository;
         this.sourceFetcher = sourceFetcher;
         this.parsers = parsers;
         this.pollRecorder = pollRecorder;
@@ -84,39 +88,118 @@ public class SourcePoller {
             log.error("파서가 없는 소스: {}", source.getCode());
             return fail(source, PollFailure.TRANSIENT);
         }
+        PageResult firstPage = fetchPage(source, parser.get(), source.getUrl());
+        if (firstPage.failure() != null) {
+            return fail(source, firstPage.failure());
+        }
+        Pages pages = withRecoveryPages(source, parser.get(), firstPage.posts());
+        return save(source, pages);
+    }
+
+    /**
+     * 누락 복구 (#10). 1페이지가 전부 처음 보는 글이면, 멈춘 사이 밀려난 글이 2페이지 이후에 있을 수 있다.
+     * 본 글이 나오는 페이지까지(최대 max_recovery_pages장 더) 읽는다.
+     * 처음 수집하는 소스는 1페이지가 당연히 전부 새 글이므로 넘기지 않는다 (오래된 글을 몰아 요청할 이유가 없음).
+     * 중간에 막히면 받은 데까지만 저장한다: 다음 주기 1페이지에는 본 글이 있어 그 뒤 글은 복구되지 않는다 (최선 노력).
+     */
+    private Pages withRecoveryPages(Source source, PostListParser parser, List<ParsedPost> firstPage) {
+        List<ParsedPost> collected = new ArrayList<>(firstPage);
+        if (source.getMaxRecoveryPages() <= 0
+                || !postRepository.existsBySourceId(source.getId())
+                || !allUnseen(source, firstPage)) {
+            return new Pages(collected, null, 1);
+        }
+        int lastPage = 1 + source.getMaxRecoveryPages();
+        for (int page = 2; page <= lastPage; page++) {
+            Optional<String> url = parser.pageUrl(source.getUrl(), page);
+            if (url.isEmpty()) {
+                return new Pages(collected, null, page - 1);
+            }
+            pauseBetweenPages();
+            PageResult result = fetchPage(source, parser, url.get());
+            if (result.failure() != null) {
+                log.warn("누락 복구 중단 {}: {}페이지에서 실패, 받은 {}페이지까지 저장", source.getCode(), page, page - 1);
+                return new Pages(collected, result.failure(), page - 1);
+            }
+            collected.addAll(result.posts());
+            if (!allUnseen(source, result.posts())) {
+                log.info("누락 복구 {}: {}페이지에서 본 글을 찾아 멈춤", source.getCode(), page);
+                return new Pages(collected, null, page);
+            }
+        }
+        log.warn("누락 복구 {}: 최대 {}페이지까지 읽었지만 본 글을 찾지 못함, 그 뒤 글은 놓쳤을 수 있음",
+                source.getCode(), lastPage);
+        return new Pages(collected, null, lastPage);
+    }
+
+    private boolean allUnseen(Source source, List<ParsedPost> posts) {
+        if (posts.isEmpty()) {
+            return false;
+        }
+        List<String> externalIds = posts.stream().map(ParsedPost::externalId).toList();
+        return postRepository.findSeenExternalIds(source.getId(), externalIds).isEmpty();
+    }
+
+    private PageResult fetchPage(Source source, PostListParser parser, String url) {
         Duration timeout = Duration.ofSeconds(settingService.getInt(SettingKey.POLLING_HTTP_TIMEOUT_SECONDS));
-        FetchResult fetched = sourceFetcher.fetch(source.getUrl(), timeout);
-        return switch (fetched) {
-            case FetchResult.Fetched(String body) -> save(source, parser.get(), body);
+        return switch (sourceFetcher.fetch(url, timeout)) {
+            case FetchResult.Fetched(String body) -> parse(source, parser, body);
             case FetchResult.Blocked(int status) -> {
-                log.warn("소스 차단 응답 {}: HTTP {}", source.getCode(), status);
-                yield fail(source, PollFailure.BLOCKED);
+                log.warn("소스 차단 응답 {}: HTTP {} ({})", source.getCode(), status, url);
+                yield PageResult.failed(PollFailure.BLOCKED);
             }
             case FetchResult.Failed(String reason) -> {
-                log.warn("소스 요청 실패 {}: {}", source.getCode(), reason);
-                yield fail(source, PollFailure.TRANSIENT);
+                log.warn("소스 요청 실패 {}: {} ({})", source.getCode(), reason, url);
+                yield PageResult.failed(PollFailure.TRANSIENT);
             }
         };
     }
 
-    private PollResult save(Source source, PostListParser parser, String body) {
-        List<ParsedPost> parsed;
+    private static PageResult parse(Source source, PostListParser parser, String body) {
         try {
-            parsed = parser.parse(body);
+            return new PageResult(parser.parse(body), null);
         } catch (SourceParseException e) {
             // 200 차단 페이지이거나 사이트 구조 변경. 계속되면 간격이 늘어난다
             log.warn("소스 응답을 읽을 수 없음 {}: {}", source.getCode(), e.getMessage());
-            return fail(source, PollFailure.TRANSIENT);
+            return PageResult.failed(PollFailure.TRANSIENT);
         }
+    }
+
+    private PollResult save(Source source, Pages pages) {
         try {
-            List<SavedPost> saved = pollRecorder.recordSuccess(source.getId(), parsed);
-            log.info("소스 폴링 {}: 목록 {}건, 새 글 {}건", source.getCode(), parsed.size(), saved.size());
-            return PollResult.succeeded(saved.size());
+            List<SavedPost> saved = pollRecorder.record(source.getId(), pages.posts(), pages.failure());
+            log.info("소스 폴링 {}: {}페이지, 목록 {}건, 새 글 {}건",
+                    source.getCode(), pages.pageCount(), pages.posts().size(), saved.size());
+            return pages.failure() == null
+                    ? PollResult.succeeded(saved.size())
+                    : PollResult.failed(pages.failure(), saved.size());
         } catch (RuntimeException e) {
             // 저장은 롤백됐다. 일정을 실패로 남기지 않으면 같은 오류로 매 주기 요청을 반복한다
             log.error("소스 폴링 결과 저장 실패 {}", source.getCode(), e);
             return fail(source, PollFailure.TRANSIENT);
         }
+    }
+
+    private void pauseBetweenPages() {
+        long delayMillis = settingService.getInt(SettingKey.POLLING_RECOVERY_PAGE_DELAY_MILLIS);
+        if (delayMillis <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(delayMillis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private record PageResult(List<ParsedPost> posts, PollFailure failure) {
+
+        static PageResult failed(PollFailure failure) {
+            return new PageResult(List.of(), failure);
+        }
+    }
+
+    private record Pages(List<ParsedPost> posts, PollFailure failure, int pageCount) {
     }
 
     private PollResult fail(Source source, PollFailure failure) {

@@ -6,7 +6,7 @@ import com.example.hotdeal.source.domain.PollFailure;
  * 폴링 시도 1회 결과.
  *
  * @param failure     실패했을 때만 값이 있다
- * @param newPostCount 성공했을 때 처음 본 글 수
+ * @param newPostCount 저장한 새 글 수 (복구 중 막혀도 받은 페이지 글은 저장된다)
  */
 public record PollResult(Status status, PollFailure failure, int newPostCount) {
 
@@ -26,7 +26,12 @@ public record PollResult(Status status, PollFailure failure, int newPostCount) {
     }
 
     static PollResult failed(PollFailure failure) {
-        return new PollResult(Status.FAILED, failure, 0);
+        return failed(failure, 0);
+    }
+
+    /** 누락 복구 중 막혀 받은 페이지까지만 저장한 경우. */
+    static PollResult failed(PollFailure failure, int newPostCount) {
+        return new PollResult(Status.FAILED, failure, newPostCount);
     }
 
     static PollResult skippedLocked() {

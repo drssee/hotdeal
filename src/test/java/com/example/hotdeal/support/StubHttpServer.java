@@ -61,7 +61,9 @@ public final class StubHttpServer implements AutoCloseable {
     }
 
     private void handle(HttpExchange exchange) throws IOException {
-        String path = exchange.getRequestURI().getPath();
+        // 누락 복구 페이지는 쿼리만 다르므로(?page=2) 쿼리까지 포함해 구분한다
+        String query = exchange.getRequestURI().getRawQuery();
+        String path = exchange.getRequestURI().getRawPath() + (query == null ? "" : "?" + query);
         hits.computeIfAbsent(path, p -> new AtomicInteger()).incrementAndGet();
         StubResponse response = responses.getOrDefault(path, new StubResponse(404, "", "text/plain", Duration.ZERO));
         sleep(response.delay());

@@ -2,6 +2,7 @@ package com.example.hotdeal.source.infrastructure.parser;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
@@ -33,6 +34,11 @@ public class RuliwebHtmlParser implements PostListParser {
     @Override
     public String sourceCode() {
         return SOURCE_CODE;
+    }
+
+    @Override
+    public Optional<String> pageUrl(String firstPageUrl, int page) {
+        return Optional.of(PostListParser.withQueryParam(firstPageUrl, "page", page));
     }
 
     @Override

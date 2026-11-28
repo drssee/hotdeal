@@ -25,6 +25,8 @@ public enum SettingKey {
     POLLING_HTTP_TIMEOUT_SECONDS("polling.http-timeout-seconds", "10"),
     // 폴링 중 서버가 죽어도 락이 영원히 남지 않도록 하는 최대 보유 시간. 요청 제한 시간 × 페이지 수보다 길어야 한다
     POLLING_LOCK_AT_MOST_SECONDS("polling.lock-at-most-seconds", "300"),
+    // #10 누락 복구로 다음 페이지를 연달아 읽을 때 페이지 사이 대기. 몰아서 요청하면 차단 위험
+    POLLING_RECOVERY_PAGE_DELAY_MILLIS("polling.recovery.page-delay-millis", "1000"),
 
     // #16 요금제 정책
     PLAN_FREE_NOTIFICATION_DELAY_SECONDS("plan.free.notification-delay-seconds", "300"),

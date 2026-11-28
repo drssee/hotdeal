@@ -72,6 +72,12 @@ class FmkoreaHtmlParserTest {
     }
 
     @Test
+    @DisplayName("n페이지 주소는 page=n (#10)")
+    void pageUrl() {
+        assertThat(parser.pageUrl("https://www.fmkorea.com/hotdeal", 3)).hasValue("https://www.fmkorea.com/hotdeal?page=3");
+    }
+
+    @Test
     @DisplayName("글이 없는 응답(차단 페이지 등)은 SourceParseException")
     void blockedPage() {
         assertThatThrownBy(() -> parser.parse("<html><body>잠시 후 다시 시도해주세요</body></html>"))
