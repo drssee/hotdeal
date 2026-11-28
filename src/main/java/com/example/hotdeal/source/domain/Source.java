@@ -1,0 +1,98 @@
+package com.example.hotdeal.source.domain;
+
+import java.time.Instant;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "sources")
+public class Source {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 30)
+    private String code;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private FetchType fetchType;
+
+    @Column(nullable = false, length = 1000)
+    private String url;
+
+    @Column(nullable = false)
+    private boolean enabled;
+
+    @Column(name = "base_interval_sec", nullable = false)
+    private int baseIntervalSec;
+
+    @Column(name = "current_interval_sec", nullable = false)
+    private int currentIntervalSec;
+
+    @Column(nullable = false)
+    private int consecutiveFailures;
+
+    @Column(nullable = false)
+    private int maxRecoveryPages;
+
+    private Instant nextPollAt;
+
+    protected Source() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public FetchType getFetchType() {
+        return fetchType;
+    }
+
+    public String getUrl() {
+        return url;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public int getBaseIntervalSec() {
+        return baseIntervalSec;
+    }
+
+    public int getCurrentIntervalSec() {
+        return currentIntervalSec;
+    }
+
+    public int getConsecutiveFailures() {
+        return consecutiveFailures;
+    }
+
+    public int getMaxRecoveryPages() {
+        return maxRecoveryPages;
+    }
+
+    public Instant getNextPollAt() {
+        return nextPollAt;
+    }
+}

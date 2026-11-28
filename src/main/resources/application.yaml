@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: hotdeal
+  threads:
+    virtual:
+      enabled: true
+  # 로컬 실행 시 compose.yaml의 MariaDB를 자동으로 띄우고 접속 정보를 연결한다
+  docker:
+    compose:
+      lifecycle-management: start-only
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true

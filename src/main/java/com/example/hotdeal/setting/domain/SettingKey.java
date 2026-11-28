@@ -1,0 +1,49 @@
+package com.example.hotdeal.setting.domain;
+
+import java.util.Arrays;
+import java.util.Optional;
+
+/**
+ * 전체 공통 운영 값 (#11). 여기에는 기본값만 두고, 실제 값은 settings 테이블이 우선한다.
+ */
+public enum SettingKey {
+
+    // #10 이 시간보다 오래된 글은 저장만 하고 알림 제외
+    NOTIFICATION_STALE_POST_MINUTES("notification.stale-post-minutes", "30"),
+
+    // #15 발송 재시도
+    NOTIFICATION_RETRY_MAX_ATTEMPTS("notification.retry.max-attempts", "5"),
+    NOTIFICATION_RETRY_INITIAL_BACKOFF_SECONDS("notification.retry.initial-backoff-seconds", "60"),
+    NOTIFICATION_RETRY_BACKOFF_MULTIPLIER("notification.retry.backoff-multiplier", "2"),
+
+    // #9 폴링 백오프
+    POLLING_BACKOFF_MULTIPLIER("polling.backoff.multiplier", "2"),
+    POLLING_BACKOFF_MAX_INTERVAL_SECONDS("polling.backoff.max-interval-seconds", "1800"),
+    POLLING_TRANSIENT_FAILURE_THRESHOLD("polling.transient-failure-threshold", "3"),
+
+    // #16 요금제 정책
+    PLAN_FREE_NOTIFICATION_DELAY_SECONDS("plan.free.notification-delay-seconds", "300"),
+    PLAN_FREE_MAX_SUBSCRIPTIONS("plan.free.max-subscriptions", "1"),
+    PLAN_PRO_NOTIFICATION_DELAY_SECONDS("plan.pro.notification-delay-seconds", "0"),
+    PLAN_PRO_MAX_SUBSCRIPTIONS("plan.pro.max-subscriptions", "3");
+
+    private final String key;
+    private final String defaultValue;
+
+    SettingKey(String key, String defaultValue) {
+        this.key = key;
+        this.defaultValue = defaultValue;
+    }
+
+    public String key() {
+        return key;
+    }
+
+    public String defaultValue() {
+        return defaultValue;
+    }
+
+    public static Optional<SettingKey> fromKey(String key) {
+        return Arrays.stream(values()).filter(k -> k.key.equals(key)).findFirst();
+    }
+}
