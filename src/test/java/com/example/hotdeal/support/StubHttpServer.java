@@ -52,7 +52,12 @@ public final class StubHttpServer implements AutoCloseable {
     }
 
     public void respondSlowly(String path, Duration delay) {
-        responses.put(path, new StubResponse(200, "late", "text/plain", delay));
+        respondSlowly(path, "late", "text/plain", delay);
+    }
+
+    /** 정상 응답을 늦게 준다. 요청이 처리되는 동안 다른 서버가 끼어드는 상황을 만들 때 쓴다. */
+    public void respondSlowly(String path, String body, String contentType, Duration delay) {
+        responses.put(path, new StubResponse(200, body, contentType, delay));
     }
 
     public int hits(String path) {
