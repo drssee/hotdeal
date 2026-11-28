@@ -65,12 +65,23 @@ public class SourcePoller {
         this.clock = clock;
     }
 
-    /** 소스 락을 잡고 폴링한다. 다른 서버가 락을 잡고 있으면 요청하지 않고 건너뛴다. */
+    /**
+     * 소스 1개 폴링의 입구. PollingScheduler가 별도 스레드에서 호출한다.
+     * <p>
+     * 서버가 여러 대면 같은 소스를 동시에 폴링하려 할 수 있다. 사이트 요청이 2배가 되면 차단 위험이 커지므로
+     * DB shedlock 테이블의 소스별 락(poll-source-RULIWEB 등)을 잡은 서버만 {@link #pollIfStillDue}를 실행한다.
+     * 락을 못 잡으면 기다리지 않고 바로 건너뛴다 (SKIPPED_LOCKED).
+     */
     public PollResult pollIfDue(long sourceId, String sourceCode) {
+        // 1. 락 설정: 이름 = 소스별, 최대 보유 시간 = settings 값(기본 300초)
+        //    최대 보유 시간은 폴링 중 서버가 죽었을 때 락이 자동으로 풀리기까지의 시간이다 (정상이면 끝나자마자 푼다)
         Duration lockAtMostFor = Duration.ofSeconds(settingService.getInt(SettingKey.POLLING_LOCK_AT_MOST_SECONDS));
         // lockAtLeastFor = 0: 끝나면 바로 푼다. 다른 서버의 연속 폴링은 락 안의 일정 재확인이 막는다
         LockConfiguration lock = new LockConfiguration(
                 clock.instant(), LOCK_NAME_PREFIX + sourceCode, lockAtMostFor, Duration.ZERO);
+
+        // 2. 락 시도 → 잡으면 pollIfStillDue 실행 후 락 해제, 못 잡으면 실행하지 않음
+        //    (Throwable을 던질 수 있는 ShedLock API라 checked 예외만 감싸서 다시 던진다)
         TaskResult<PollResult> result;
         try {
             result = lockingTaskExecutor.executeWithLock(() -> pollIfStillDue(sourceId), lock);
@@ -82,26 +93,44 @@ public class SourcePoller {
         return result.wasExecuted() ? result.getResult() : PollResult.skippedLocked();
     }
 
-    /** 락을 잡은 뒤 실행: 일정 재확인 → 1페이지 요청 → 필요하면 다음 페이지(누락 복구) → 저장. */
+    /**
+     * 폴링 본체. 락을 잡은 서버만 실행한다.
+     * <pre>
+     * 1. 일정 재확인   다른 서버가 방금 끝냈으면 건너뜀
+     * 2. 파서 찾기     소스 코드 → 파서
+     * 3. 1페이지 요청  사이트 요청 + 파싱 (실패하면 백오프 기록 후 끝)
+     * 4. 누락 복구     1페이지가 전부 새 글이면 다음 페이지도 읽음
+     * 5. 저장          분류 → 새 글 저장 → 다음 일정 (한 트랜잭션)
+     * </pre>
+     * 사이트 요청(3, 4)은 트랜잭션 밖에서 한다. 응답을 기다리는 동안 DB 커넥션을 붙잡지 않기 위해서다.
+     */
     private PollResult pollIfStillDue(long sourceId) {
-        // 목록을 읽은 뒤 락을 잡기 전에 다른 서버가 폴링을 끝내고 락을 풀었을 수 있어 최신 일정을 다시 읽는다
+        // 1. 일정 재확인
+        //    tick()이 소스 목록을 읽은 뒤 이 서버가 락을 잡기까지의 사이에, 다른 서버가 폴링을 끝내고 락을 풀었을 수 있다.
+        //    그러면 락은 잡히지만 들고 있는 정보는 옛날 것이므로 DB에서 최신 next_poll_at을 다시 읽어 확인한다
         Source source = sourceRepository.findById(sourceId).orElse(null);
         if (source == null || !source.isDue(clock.instant())) {
             return PollResult.skippedNotDue();
         }
+
+        // 2. 파서 찾기. 관리자가 DB에 소스만 추가하고 파서 코드가 없으면 실패로 기록 (간격이 늘어 로그 폭주를 막음)
         PostListParser parser = parsersBySourceCode.get(source.getCode());
         if (parser == null) {
             log.error("파서가 없는 소스: {}", source.getCode());
             return fail(source, PollFailure.TRANSIENT);
         }
 
+        // 3. 1페이지 요청. 차단(403·429·430)이면 BLOCKED, 그 외 실패는 TRANSIENT로 백오프 기록 후 끝
         PageResult firstPage = fetchPage(source, parser, source.getUrl());
         if (firstPage.failure() != null) {
             return fail(source, firstPage.failure());
         }
+
+        // 4. 누락 복구. 필요 없으면 1페이지 글만 그대로 돌려준다
         Pages pages = withRecoveryPages(source, parser, firstPage.posts());
 
-        // 글 저장 + 다음 일정 반영
+        // 5. 저장: 분류 → 새 글 저장 → 다음 일정 반영 (PollRecorder에서 한 트랜잭션)
+        //    누락 복구 중 실패했으면 pages.failure()가 있다: 받은 글은 저장하고, 일정에는 실패(백오프)를 반영
         try {
             List<SavedPost> saved = pollRecorder.record(source.getId(), pages.posts(), pages.failure());
             log.info("소스 폴링 {}: {}페이지, 목록 {}건, 새 글 {}건",
@@ -110,7 +139,8 @@ public class SourcePoller {
                     ? PollResult.succeeded(saved.size())
                     : PollResult.failed(pages.failure(), saved.size());
         } catch (RuntimeException e) {
-            // 저장은 롤백됐다. 일정을 실패로 남기지 않으면 같은 오류로 매 주기 요청을 반복한다
+            // 저장 트랜잭션이 롤백돼 다음 일정도 같이 취소됐다. 그대로 두면 next_poll_at이 지난 시각으로 남아
+            // 5초 뒤 틱에 바로 또 요청하게 되므로, 새 트랜잭션으로 실패를 따로 기록해 백오프를 건다
             log.error("소스 폴링 결과 저장 실패 {}", source.getCode(), e);
             return fail(source, PollFailure.TRANSIENT);
         }
@@ -124,11 +154,18 @@ public class SourcePoller {
      */
     private Pages withRecoveryPages(Source source, PostListParser parser, List<ParsedPost> firstPage) {
         List<ParsedPost> collected = new ArrayList<>(firstPage);
+
+        // 다음 페이지를 읽지 않는 경우 → 1페이지만 돌려줌
+        //  - 복구 페이지 수가 0 (뽐뿌 RSS처럼 다음 페이지가 없는 소스)
+        //  - 이 소스 글을 한 번도 저장한 적 없음 (처음 수집)
+        //  - 1페이지에 이미 본 글이 있음 (밀려난 글 없음 = 평소 상황)
         if (source.getMaxRecoveryPages() <= 0
                 || !postRepository.existsBySourceId(source.getId())
                 || !allUnseen(source, firstPage)) {
             return new Pages(collected, null, 1);
         }
+
+        // 2페이지부터 최대 (1 + max_recovery_pages)페이지까지, 본 글이 나올 때까지 읽는다
         int lastPage = 1 + source.getMaxRecoveryPages();
         for (int page = 2; page <= lastPage; page++) {
             var url = parser.pageUrl(source.getUrl(), page);
@@ -146,6 +183,8 @@ public class SourcePoller {
                 }
             }
 
+            // 요청 실패 → 지금까지 받은 페이지만 저장하도록 실패와 함께 돌려줌
+            // 본 글 발견 → 여기까지가 밀려난 글이므로 멈춤
             PageResult result = fetchPage(source, parser, url.get());
             if (result.failure() != null) {
                 log.warn("누락 복구 중단 {}: {}페이지에서 실패, 받은 {}페이지까지 저장", source.getCode(), page, page - 1);
@@ -171,7 +210,14 @@ public class SourcePoller {
         return postRepository.findSeenExternalIds(source.getId(), externalIds).isEmpty();
     }
 
-    /** 페이지 1장 요청 후 파싱. 실패는 차단 / 일시 실패로 나눈다. */
+    /**
+     * 페이지 1장 요청 후 파싱. 결과는 세 가지:
+     * <ul>
+     *   <li>성공: 글 목록</li>
+     *   <li>BLOCKED: 403·429·430. 요청이 많다는 신호라 바로 간격을 늘린다</li>
+     *   <li>TRANSIENT: 5xx·타임아웃·연결 오류·읽을 수 없는 응답. 연속 N회부터 간격을 늘린다</li>
+     * </ul>
+     */
     private PageResult fetchPage(Source source, PostListParser parser, String url) {
         Duration timeout = Duration.ofSeconds(settingService.getInt(SettingKey.POLLING_HTTP_TIMEOUT_SECONDS));
         return switch (sourceFetcher.fetch(url, timeout)) {
@@ -195,7 +241,7 @@ public class SourcePoller {
         };
     }
 
-    /** 실패를 기록해 다음 일정에 백오프를 반영한다. */
+    /** 실패를 새 트랜잭션으로 기록한다 → 연속 실패 횟수 +1, 다음 폴링 시각을 늘어난 간격으로 (백오프). */
     private PollResult fail(Source source, PollFailure failure) {
         pollRecorder.recordFailure(source.getId(), failure);
         return PollResult.failed(failure);

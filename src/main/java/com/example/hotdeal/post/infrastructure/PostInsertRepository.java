@@ -33,8 +33,18 @@ public class PostInsertRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    /** @return 새 글이면 저장된 id, 이미 본 글이면 empty */
+    /**
+     * 글 1건을 "없으면 저장"한다.
+     * <pre>
+     * 새 글     → INSERT 성공 → DB가 새 id 생성 → keyHolder에 id가 담김 → 그 id 반환
+     * 이미 본 글 → (source_id, external_id) Unique 충돌 → UPDATE id = id (아무것도 안 바뀜)
+     *            → 새 id 없음 → keyHolder 비어 있음 → empty 반환
+     * </pre>
+     *
+     * @return 새 글이면 저장된 id, 이미 본 글이면 empty
+     */
     public Optional<Long> insertIfAbsent(NewPost post, Instant collectedAt) {
+        // DB가 새로 만든 id를 받아올 빈 상자 (JDBC getGeneratedKeys)
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcClient.sql(INSERT_IF_ABSENT)
                 .param("sourceId", post.sourceId())
