@@ -44,6 +44,7 @@ class FmkoreaHtmlParserTest {
         assertThat(first.title()).isEqualTo("[알리] 7hz 제로3 이어폰");
         assertThat(first.price()).isEqualTo(30_700L);
         assertThat(first.sourceCategoryExternalId()).isEqualTo("1254381811");
+        assertThat(first.sourceCategoryName()).isEqualTo("PC제품");
         assertThat(first.postedAt()).isEqualTo(Instant.parse("2026-11-28T11:02:00Z"));
         assertThat(first.url()).isEqualTo("https://www.fmkorea.com/10604652759");
     }

@@ -42,6 +42,7 @@ class RuliwebHtmlParserTest {
         assertThat(first.title()).isEqualTo("[롯데온] 다이제샌드 바닐라 5개+초코 5개+나샌드 5개 (14,110원/무료)");
         assertThat(first.price()).isEqualTo(14_110L);
         assertThat(first.sourceCategoryExternalId()).isEqualTo("12");
+        assertThat(first.sourceCategoryName()).isEqualTo("음식");
         assertThat(first.postedAt()).isEqualTo(Instant.parse("2026-11-28T09:47:00Z"));
         assertThat(first.url()).isEqualTo("https://bbs.ruliweb.com/market/board/1020/read/109450");
     }

@@ -49,9 +49,20 @@ public class RuliwebHtmlParser implements PostListParser {
         Element link = HtmlParsing.requireFirst(row, "a.subject_link", SOURCE_CODE);
         String postNo = HtmlParsing.requireGroup(POST_NO, link.attr("href"), SOURCE_CODE);
         String title = link.text().strip();
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, row.selectFirst("a.cate_label"), "href");
+        Element categoryLabel = row.selectFirst("a.cate_label");
+        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLabel, "href");
+        String categoryName = categoryLabel == null ? null : stripBrackets(categoryLabel.text());
         String time = HtmlParsing.requireFirst(row, "span.time", SOURCE_CODE).text();
         return new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
-                categoryId, SiteTime.fromHourMinute(time, clock));
+                categoryId, categoryName, SiteTime.fromHourMinute(time, clock));
+    }
+
+    // 모바일 목록은 카테고리를 "[취미용품]"처럼 괄호로 감싸 보여준다
+    private static String stripBrackets(String label) {
+        String value = label.strip();
+        if (value.startsWith("[") && value.endsWith("]")) {
+            return value.substring(1, value.length() - 1).strip();
+        }
+        return value;
     }
 }

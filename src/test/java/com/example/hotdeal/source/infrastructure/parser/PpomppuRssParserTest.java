@@ -42,6 +42,7 @@ class PpomppuRssParserTest {
         assertThat(first.url()).isEqualTo("http://www.ppomppu.co.kr/zboard/view.php?id=ppomppu&no=752546");
         assertThat(first.postedAt()).isEqualTo(Instant.parse("2026-11-28T11:14:55Z"));
         assertThat(first.sourceCategoryExternalId()).isNull();
+        assertThat(first.sourceCategoryName()).isNull();
     }
 
     @Test

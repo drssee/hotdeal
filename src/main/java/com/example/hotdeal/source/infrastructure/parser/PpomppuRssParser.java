@@ -52,7 +52,7 @@ public class PpomppuRssParser implements PostListParser {
         String title = entry.getTitle().strip();
         String url = entry.getLink();
         Instant postedAt = entry.getPublishedDate() == null ? null : entry.getPublishedDate().toInstant();
-        return new ParsedPost(postNo(url), title, PriceExtractor.extract(title), url, null, postedAt);
+        return new ParsedPost(postNo(url), title, PriceExtractor.extract(title), url, null, null, postedAt);
     }
 
     private static String postNo(String url) {

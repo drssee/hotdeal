@@ -43,9 +43,11 @@ public class ClienHtmlParser implements PostListParser {
             throw new SourceParseException("클리앙 글번호(data-board-sn) 없음");
         }
         String title = HtmlParsing.requireFirst(row, "span.list_subject", SOURCE_CODE).attr("title").strip();
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, row.selectFirst(".keyword a.icon_keyword"), "href");
+        Element categoryLink = row.selectFirst(".keyword a.icon_keyword");
+        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
+        String categoryName = categoryLink == null ? null : categoryLink.text().strip();
         String timestamp = HtmlParsing.requireFirst(row, "span.timestamp", SOURCE_CODE).text();
         return new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
-                categoryId, SiteTime.fromFull(timestamp));
+                categoryId, categoryName, SiteTime.fromFull(timestamp));
     }
 }

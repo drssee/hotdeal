@@ -36,6 +36,7 @@ class ClienHtmlParserTest {
         assertThat(first.externalId()).isEqualTo("19299738");
         assertThat(first.title()).isEqualTo("미마존 에어팟프로 3 149 usd");
         assertThat(first.sourceCategoryExternalId()).isEqualTo("1000236");
+        assertThat(first.sourceCategoryName()).isEqualTo("상품정보");
         assertThat(first.postedAt()).isEqualTo(Instant.parse("2026-11-28T10:49:49Z"));
         assertThat(first.url()).isEqualTo("https://www.clien.net/service/board/jirum/19299738");
     }

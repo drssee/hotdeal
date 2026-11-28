@@ -58,9 +58,11 @@ public class FmkoreaHtmlParser implements PostListParser {
         Elements info = item.select(".hotdeal_info a.strong");
         String title = info.size() > SHOP_INDEX ? "[" + info.get(SHOP_INDEX).text().strip() + "] " + name : name;
         Long price = info.size() > PRICE_INDEX ? parsePrice(info.get(PRICE_INDEX).text()) : null;
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, item.selectFirst("span.category a"), "href");
+        Element categoryLink = item.selectFirst("span.category a");
+        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
+        String categoryName = categoryLink == null ? null : categoryLink.text().strip();
         String regdate = HtmlParsing.requireFirst(item, "span.regdate", SOURCE_CODE).ownText();
-        return new ParsedPost(postNo, title, price, POST_URL_PREFIX + postNo, categoryId,
+        return new ParsedPost(postNo, title, price, POST_URL_PREFIX + postNo, categoryId, categoryName,
                 SiteTime.fromHourMinute(regdate, clock));
     }
 
