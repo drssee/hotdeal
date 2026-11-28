@@ -55,6 +55,7 @@ public class Source {
 
     /** 다음 폴링 시각이 없으면(처음 실행) 바로 폴링한다. */
     public boolean isDue(Instant now) {
+        // isDue true = 폴링을 해야한다
         return enabled && (nextPollAt == null || !nextPollAt.isAfter(now));
     }
 
