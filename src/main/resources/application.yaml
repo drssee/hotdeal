@@ -18,3 +18,9 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+
+hotdeal:
+  polling:
+    enabled: true
+    # 폴링할 소스를 찾는 간격. 소스별 주기(운영 값)는 sources 테이블에 있고, 이 값은 그 주기를 얼마나 정확히 지킬지만 정한다
+    tick-interval: PT5S

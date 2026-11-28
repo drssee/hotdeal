@@ -52,6 +52,17 @@ public class Source {
     protected Source() {
     }
 
+    /** 다음 폴링 시각이 없으면(처음 실행) 바로 폴링한다. */
+    public boolean isDue(Instant now) {
+        return enabled && (nextPollAt == null || !nextPollAt.isAfter(now));
+    }
+
+    public void applySchedule(PollSchedule schedule) {
+        this.currentIntervalSec = schedule.currentIntervalSec();
+        this.consecutiveFailures = schedule.consecutiveFailures();
+        this.nextPollAt = schedule.nextPollAt();
+    }
+
     public Long getId() {
         return id;
     }

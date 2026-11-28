@@ -21,6 +21,11 @@ public enum SettingKey {
     POLLING_BACKOFF_MAX_INTERVAL_SECONDS("polling.backoff.max-interval-seconds", "1800"),
     POLLING_TRANSIENT_FAILURE_THRESHOLD("polling.transient-failure-threshold", "3"),
 
+    // 소스 요청 1회 제한 시간. 느린 사이트가 폴링을 붙잡지 않도록
+    POLLING_HTTP_TIMEOUT_SECONDS("polling.http-timeout-seconds", "10"),
+    // 폴링 중 서버가 죽어도 락이 영원히 남지 않도록 하는 최대 보유 시간. 요청 제한 시간 × 페이지 수보다 길어야 한다
+    POLLING_LOCK_AT_MOST_SECONDS("polling.lock-at-most-seconds", "300"),
+
     // #16 요금제 정책
     PLAN_FREE_NOTIFICATION_DELAY_SECONDS("plan.free.notification-delay-seconds", "300"),
     PLAN_FREE_MAX_SUBSCRIPTIONS("plan.free.max-subscriptions", "1"),
