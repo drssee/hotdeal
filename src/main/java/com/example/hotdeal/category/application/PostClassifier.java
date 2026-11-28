@@ -40,7 +40,14 @@ public class PostClassifier {
         if (externalId == null) {
             return Optional.of(Classification.etc(null));
         }
-        SourceCategory sourceCategory = findOrRegisterUnmapped(sourceId, externalId, name);
+        SourceCategory sourceCategory = sourceCategoryRepository.findBySourceIdAndExternalId(sourceId, externalId)
+                .orElseGet(() -> {
+                    // 처음 보는 카테고리는 `미연결`로 등록한다
+                    String displayName = name == null || name.isBlank() ? externalId : name;
+                    sourceCategoryInsertRepository.insertUnmappedIfAbsent(
+                            sourceId, externalId, displayName, clock.instant());
+                    return sourceCategoryRepository.findBySourceIdAndExternalId(sourceId, externalId).orElseThrow();
+                });
         return switch (sourceCategory.getStatus()) {
             case IGNORED -> Optional.empty();
             case MAPPED -> Optional.of(sourceCategory.getCategoryId() == null
@@ -49,13 +56,5 @@ public class PostClassifier {
             // 미연결·삭제된 카테고리: 관리자가 연결하기 전까지 `기타` → 키워드 매칭 (#3-2)
             case UNMAPPED, DELETED -> Optional.of(Classification.etc(sourceCategory.getId()));
         };
-    }
-
-    private SourceCategory findOrRegisterUnmapped(long sourceId, String externalId, String name) {
-        return sourceCategoryRepository.findBySourceIdAndExternalId(sourceId, externalId).orElseGet(() -> {
-            String displayName = name == null || name.isBlank() ? externalId : name;
-            sourceCategoryInsertRepository.insertUnmappedIfAbsent(sourceId, externalId, displayName, clock.instant());
-            return sourceCategoryRepository.findBySourceIdAndExternalId(sourceId, externalId).orElseThrow();
-        });
     }
 }

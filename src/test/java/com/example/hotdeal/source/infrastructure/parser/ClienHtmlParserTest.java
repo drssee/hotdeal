@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.example.hotdeal.source.domain.ParsedPost;
 import com.example.hotdeal.support.Fixtures;
 
+/** 클리앙 목록 파싱 (저장된 실제 응답 사용). */
 class ClienHtmlParserTest {
 
     private static final int FIXTURE_POST_COUNT = 30;

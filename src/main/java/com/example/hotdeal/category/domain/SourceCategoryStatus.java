@@ -1,5 +1,6 @@
 package com.example.hotdeal.category.domain;
 
+/** 소스 카테고리의 연결 상태. 상태에 따라 글 분류가 달라진다. */
 public enum SourceCategoryStatus {
     /** 우리 카테고리에 연결됨. */
     MAPPED,

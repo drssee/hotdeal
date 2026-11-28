@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import com.example.hotdeal.source.domain.Source;
 import com.example.hotdeal.source.infrastructure.SourceRepository;
 
+/** 스케줄러: 때가 된 소스를 따로 실행, 실행 중인 소스는 또 띄우지 않음, 오류가 나도 계속 동작. */
 class PollingSchedulerTest {
 
     private static final Clock NOW = Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC);

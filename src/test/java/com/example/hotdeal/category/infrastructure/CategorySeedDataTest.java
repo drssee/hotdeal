@@ -12,6 +12,7 @@ import com.example.hotdeal.category.domain.SourceCategoryStatus;
 import com.example.hotdeal.source.infrastructure.SourceRepository;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 카테고리·소스 카테고리 초기 데이터 확인. */
 @IntegrationTest
 class CategorySeedDataTest {
 

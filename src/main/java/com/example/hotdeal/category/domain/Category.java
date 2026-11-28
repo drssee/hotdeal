@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** 우리 서비스의 글 카테고리 (MVP는 대분류만, #17). */
 @Entity
 @Table(name = "categories")
 public class Category {

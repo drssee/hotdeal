@@ -12,6 +12,7 @@ import com.example.hotdeal.source.domain.FetchType;
 import com.example.hotdeal.source.domain.Source;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 소스 초기 데이터와 소스별 기본값(주기, 복구 페이지 수). */
 @IntegrationTest
 class SeedDataTest {
 

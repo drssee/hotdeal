@@ -18,6 +18,7 @@ import com.example.hotdeal.post.domain.ClassifiedBy;
 import com.example.hotdeal.source.infrastructure.SourceRepository;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 글 분류: 연결표 → 우리 카테고리, 처음 보는 카테고리 등록, 공지 제외. */
 @IntegrationTest
 class PostClassifierTest {
 

@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** 운영 설정 값 1개 (settings 테이블의 행). */
 @Entity
 @Table(name = "settings")
 public class Setting {

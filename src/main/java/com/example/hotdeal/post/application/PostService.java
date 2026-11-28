@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.hotdeal.post.domain.NewPost;
 import com.example.hotdeal.post.infrastructure.PostInsertRepository;
 
+/** 수집 글 저장. */
 @Service
 public class PostService {
 

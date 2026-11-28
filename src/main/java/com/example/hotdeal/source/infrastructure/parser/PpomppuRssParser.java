@@ -32,34 +32,24 @@ public class PpomppuRssParser implements PostListParser {
 
     @Override
     public List<ParsedPost> parse(String body) {
-        SyndFeed feed = readFeed(body);
-        List<ParsedPost> posts = new ArrayList<>();
-        for (SyndEntry entry : feed.getEntries()) {
-            posts.add(toParsedPost(entry));
-        }
-        return posts;
-    }
-
-    private static SyndFeed readFeed(String body) {
+        SyndFeed feed;
         try {
-            return new SyndFeedInput().build(new StringReader(body));
+            feed = new SyndFeedInput().build(new StringReader(body));
         } catch (FeedException | IllegalArgumentException e) {
             throw new SourceParseException("뽐뿌 RSS를 읽을 수 없음", e);
         }
-    }
-
-    private static ParsedPost toParsedPost(SyndEntry entry) {
-        String title = entry.getTitle().strip();
-        String url = entry.getLink();
-        Instant postedAt = entry.getPublishedDate() == null ? null : entry.getPublishedDate().toInstant();
-        return new ParsedPost(postNo(url), title, PriceExtractor.extract(title), url, null, null, postedAt);
-    }
-
-    private static String postNo(String url) {
-        Matcher matcher = POST_NO.matcher(url);
-        if (!matcher.find()) {
-            throw new SourceParseException("뽐뿌 글번호를 찾을 수 없음: " + url);
+        List<ParsedPost> posts = new ArrayList<>();
+        for (SyndEntry entry : feed.getEntries()) {
+            String title = entry.getTitle().strip();
+            String url = entry.getLink();
+            Matcher postNo = POST_NO.matcher(url);
+            if (!postNo.find()) {
+                throw new SourceParseException("뽐뿌 글번호를 찾을 수 없음: " + url);
+            }
+            Instant postedAt = entry.getPublishedDate() == null ? null : entry.getPublishedDate().toInstant();
+            posts.add(new ParsedPost(postNo.group(1), title, PriceExtractor.extract(title), url,
+                    null, null, postedAt));
         }
-        return matcher.group(1);
+        return posts;
     }
 }

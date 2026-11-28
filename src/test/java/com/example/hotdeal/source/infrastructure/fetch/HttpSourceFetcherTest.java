@@ -15,6 +15,7 @@ import com.example.hotdeal.source.infrastructure.fetch.FetchResult.Failed;
 import com.example.hotdeal.source.infrastructure.fetch.FetchResult.Fetched;
 import com.example.hotdeal.support.StubHttpServer;
 
+/** HTTP 요청 결과를 성공 / 차단 / 실패로 나누는지 확인 (로컬 가짜 서버). */
 class HttpSourceFetcherTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(2);

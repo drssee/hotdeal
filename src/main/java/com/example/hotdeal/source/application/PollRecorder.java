@@ -2,6 +2,7 @@ package com.example.hotdeal.source.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,6 +47,7 @@ public class PollRecorder {
         this.clock = clock;
     }
 
+    /** 실패만 기록한다 (저장할 글 없음, 백오프 반영). */
     @Transactional
     public void recordFailure(long sourceId, PollFailure failure) {
         record(sourceId, List.of(), failure);
@@ -60,37 +62,31 @@ public class PollRecorder {
     @Transactional
     public List<SavedPost> record(long sourceId, List<ParsedPost> parsedPosts, PollFailure failure) {
         Source source = sourceRepository.findById(sourceId).orElseThrow();
-        List<NewPost> posts = parsedPosts.stream()
-                .map(parsed -> toNewPost(sourceId, parsed))
-                .flatMap(Optional::stream)
-                .toList();
+        // 분류 후 저장할 글로 변환. 수집 제외 카테고리(공지 등) 글은 버린다
+        List<NewPost> posts = new ArrayList<>();
+        for (ParsedPost parsed : parsedPosts) {
+            Optional<Classification> classification = postClassifier.classify(
+                    sourceId, parsed.sourceCategoryExternalId(), parsed.sourceCategoryName());
+            if (classification.isEmpty()) {
+                continue;
+            }
+            Classification c = classification.get();
+            String title = parsed.title().substring(0, Math.min(parsed.title().length(), TITLE_MAX_LENGTH));
+            posts.add(new NewPost(sourceId, parsed.externalId(), title, parsed.price(), parsed.url(),
+                    c.sourceCategoryId(), c.categoryId(), c.classifiedBy(), parsed.postedAt()));
+        }
         List<SavedPost> saved = postService.saveNewPosts(posts);
+
+        // 다음 일정. 백오프 값은 매번 settings에서 읽어 재시작 없이 반영한다
         Instant now = clock.instant();
-        BackoffPolicy policy = backoffPolicy();
+        BackoffPolicy policy = new BackoffPolicy(
+                settingService.getInt(SettingKey.POLLING_BACKOFF_MULTIPLIER),
+                settingService.getInt(SettingKey.POLLING_BACKOFF_MAX_INTERVAL_SECONDS),
+                settingService.getInt(SettingKey.POLLING_TRANSIENT_FAILURE_THRESHOLD));
         source.applySchedule(failure == null
                 ? policy.afterSuccess(source.getBaseIntervalSec(), now)
                 : policy.afterFailure(failure, source.getBaseIntervalSec(), source.getCurrentIntervalSec(),
                         source.getConsecutiveFailures(), now));
         return saved;
-    }
-
-    /** 수집 제외 카테고리(공지 등) 글은 empty. */
-    private Optional<NewPost> toNewPost(long sourceId, ParsedPost parsed) {
-        Optional<Classification> classification = postClassifier.classify(
-                sourceId, parsed.sourceCategoryExternalId(), parsed.sourceCategoryName());
-        return classification.map(c -> new NewPost(sourceId, parsed.externalId(), truncate(parsed.title()),
-                parsed.price(), parsed.url(), c.sourceCategoryId(), c.categoryId(), c.classifiedBy(),
-                parsed.postedAt()));
-    }
-
-    private BackoffPolicy backoffPolicy() {
-        return new BackoffPolicy(
-                settingService.getInt(SettingKey.POLLING_BACKOFF_MULTIPLIER),
-                settingService.getInt(SettingKey.POLLING_BACKOFF_MAX_INTERVAL_SECONDS),
-                settingService.getInt(SettingKey.POLLING_TRANSIENT_FAILURE_THRESHOLD));
-    }
-
-    private static String truncate(String title) {
-        return title.length() <= TITLE_MAX_LENGTH ? title : title.substring(0, TITLE_MAX_LENGTH);
     }
 }

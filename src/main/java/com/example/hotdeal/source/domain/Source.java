@@ -11,6 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** 수집 소스와 폴링 일정 (#9). 주기·사용 여부는 관리자가 DB에서 바꾼다. */
 @Entity
 @Table(name = "sources")
 public class Source {
@@ -57,6 +58,7 @@ public class Source {
         return enabled && (nextPollAt == null || !nextPollAt.isAfter(now));
     }
 
+    /** 폴링 결과로 계산한 다음 일정을 반영한다. */
     public void applySchedule(PollSchedule schedule) {
         this.currentIntervalSec = schedule.currentIntervalSec();
         this.consecutiveFailures = schedule.consecutiveFailures();

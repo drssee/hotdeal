@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+/** 사이트 표기 시각 → Instant 변환. */
 class SiteTimeTest {
 
     // 한국 시간 2026-11-28 20:30

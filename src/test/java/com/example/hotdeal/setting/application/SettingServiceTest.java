@@ -11,6 +11,7 @@ import com.example.hotdeal.setting.domain.SettingKey;
 import com.example.hotdeal.setting.infrastructure.SettingRepository;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 설정 값 조회(DB 우선, 없으면 기본값)와 변경. */
 @IntegrationTest
 class SettingServiceTest {
 

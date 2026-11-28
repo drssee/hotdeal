@@ -19,9 +19,11 @@ import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 
+/** 폴링 관련 빈: ShedLock 락과 스케줄러. */
 @Configuration
 public class PollingConfig {
 
+    /** DB shedlock 테이블에 락을 기록하는 객체. */
     @Bean
     public LockProvider lockProvider(DataSource dataSource, PlatformTransactionManager transactionManager) {
         return new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
@@ -34,6 +36,7 @@ public class PollingConfig {
                 .build());
     }
 
+    /** 락을 잡은 경우에만 작업을 실행해 주는 객체. */
     @Bean
     public LockingTaskExecutor lockingTaskExecutor(LockProvider lockProvider) {
         return new DefaultLockingTaskExecutor(lockProvider);

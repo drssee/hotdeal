@@ -1,6 +1,7 @@
 package com.example.hotdeal.source.infrastructure.parser;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -48,27 +49,25 @@ public class RuliwebHtmlParser implements PostListParser {
         if (rows.isEmpty()) {
             throw new SourceParseException("루리웹 목록에서 글 행을 찾을 수 없음");
         }
-        return rows.stream().map(this::toParsedPost).toList();
-    }
-
-    private ParsedPost toParsedPost(Element row) {
-        Element link = HtmlParsing.requireFirst(row, "a.subject_link", SOURCE_CODE);
-        String postNo = HtmlParsing.requireGroup(POST_NO, link.attr("href"), SOURCE_CODE);
-        String title = link.text().strip();
-        Element categoryLabel = row.selectFirst("a.cate_label");
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLabel, "href");
-        String categoryName = categoryLabel == null ? null : stripBrackets(categoryLabel.text());
-        String time = HtmlParsing.requireFirst(row, "span.time", SOURCE_CODE).text();
-        return new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
-                categoryId, categoryName, SiteTime.fromHourMinute(time, clock));
-    }
-
-    // 모바일 목록은 카테고리를 "[취미용품]"처럼 괄호로 감싸 보여준다
-    private static String stripBrackets(String label) {
-        String value = label.strip();
-        if (value.startsWith("[") && value.endsWith("]")) {
-            return value.substring(1, value.length() - 1).strip();
+        List<ParsedPost> posts = new ArrayList<>();
+        for (Element row : rows) {
+            Element link = HtmlParsing.requireFirst(row, "a.subject_link", SOURCE_CODE);
+            String postNo = HtmlParsing.requireGroup(POST_NO, link.attr("href"), SOURCE_CODE);
+            String title = link.text().strip();
+            Element categoryLabel = row.selectFirst("a.cate_label");
+            String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLabel, "href");
+            // 모바일 목록은 카테고리를 "[취미용품]"처럼 괄호로 감싸 보여준다
+            String categoryName = null;
+            if (categoryLabel != null) {
+                categoryName = categoryLabel.text().strip();
+                if (categoryName.startsWith("[") && categoryName.endsWith("]")) {
+                    categoryName = categoryName.substring(1, categoryName.length() - 1).strip();
+                }
+            }
+            String time = HtmlParsing.requireFirst(row, "span.time", SOURCE_CODE).text();
+            posts.add(new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
+                    categoryId, categoryName, SiteTime.fromHourMinute(time, clock)));
         }
-        return value;
+        return posts;
     }
 }

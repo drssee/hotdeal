@@ -20,6 +20,7 @@ import com.example.hotdeal.post.domain.Post;
 import com.example.hotdeal.source.infrastructure.SourceRepository;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 충돌 무시 INSERT로 새 글 / 본 글을 구분하는지 확인 (실제 MariaDB). */
 @IntegrationTest
 class PostInsertRepositoryTest {
 

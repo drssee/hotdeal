@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.example.hotdeal.source.domain.ParsedPost;
 import com.example.hotdeal.support.Fixtures;
 
+/** 뽐뿌 RSS 파싱 (저장된 실제 응답 사용). */
 class PpomppuRssParserTest {
 
     private static final int FIXTURE_ITEM_COUNT = 15;

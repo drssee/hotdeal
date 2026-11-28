@@ -19,6 +19,7 @@ import com.example.hotdeal.source.infrastructure.fetch.FetchResult.Blocked;
 import com.example.hotdeal.source.infrastructure.fetch.FetchResult.Failed;
 import com.example.hotdeal.source.infrastructure.fetch.FetchResult.Fetched;
 
+/** 소스 사이트에 GET 요청을 보내고 결과를 성공 / 차단 / 실패로 나눈다. */
 @Component
 public class HttpSourceFetcher implements SourceFetcher, AutoCloseable {
 
@@ -66,6 +67,7 @@ public class HttpSourceFetcher implements SourceFetcher, AutoCloseable {
         }
     }
 
+    /** 응답 헤더의 문자 인코딩. 없거나 모르는 값이면 UTF-8. */
     private static Charset charsetOf(HttpResponse<?> response) {
         return response.headers().firstValue("Content-Type")
                 .map(CHARSET::matcher)

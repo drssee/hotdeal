@@ -11,6 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** 소스 사이트 쪽 카테고리와, 그걸 연결한 우리 카테고리 (#3-2). */
 @Entity
 @Table(name = "source_categories")
 public class SourceCategory {

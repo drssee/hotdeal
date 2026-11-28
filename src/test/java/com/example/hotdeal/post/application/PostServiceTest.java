@@ -17,6 +17,7 @@ import com.example.hotdeal.post.infrastructure.PostRepository;
 import com.example.hotdeal.source.infrastructure.SourceRepository;
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 새 글만 골라 저장하는지 확인. */
 @IntegrationTest
 class PostServiceTest {
 

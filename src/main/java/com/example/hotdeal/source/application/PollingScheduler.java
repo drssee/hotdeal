@@ -38,6 +38,7 @@ public class PollingScheduler {
         this.clock = clock;
     }
 
+    /** 폴링할 때가 된 소스를 찾아 소스마다 별도 스레드에 넘긴다. 직접 폴링하지 않으므로 금방 끝난다. */
     @Scheduled(fixedDelayString = "${hotdeal.polling.tick-interval}")
     public void tick() {
         for (Source source : sourceRepository.findDue(clock.instant())) {
@@ -55,6 +56,7 @@ public class PollingScheduler {
         }
     }
 
+    /** 별도 스레드에서 실행되는 소스 1개 폴링. */
     private void run(long sourceId, String sourceCode) {
         try {
             sourcePoller.pollIfDue(sourceId, sourceCode);

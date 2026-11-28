@@ -1,5 +1,6 @@
 package com.example.hotdeal.source.infrastructure.parser;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -41,20 +42,20 @@ public class ClienHtmlParser implements PostListParser {
         if (rows.isEmpty()) {
             throw new SourceParseException("클리앙 목록에서 글 행을 찾을 수 없음");
         }
-        return rows.stream().map(ClienHtmlParser::toParsedPost).toList();
-    }
-
-    private static ParsedPost toParsedPost(Element row) {
-        String postNo = row.attr("data-board-sn");
-        if (postNo.isBlank()) {
-            throw new SourceParseException("클리앙 글번호(data-board-sn) 없음");
+        List<ParsedPost> posts = new ArrayList<>();
+        for (Element row : rows) {
+            String postNo = row.attr("data-board-sn");
+            if (postNo.isBlank()) {
+                throw new SourceParseException("클리앙 글번호(data-board-sn) 없음");
+            }
+            String title = HtmlParsing.requireFirst(row, "span.list_subject", SOURCE_CODE).attr("title").strip();
+            Element categoryLink = row.selectFirst(".keyword a.icon_keyword");
+            String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
+            String categoryName = categoryLink == null ? null : categoryLink.text().strip();
+            String timestamp = HtmlParsing.requireFirst(row, "span.timestamp", SOURCE_CODE).text();
+            posts.add(new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
+                    categoryId, categoryName, SiteTime.fromFull(timestamp)));
         }
-        String title = HtmlParsing.requireFirst(row, "span.list_subject", SOURCE_CODE).attr("title").strip();
-        Element categoryLink = row.selectFirst(".keyword a.icon_keyword");
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
-        String categoryName = categoryLink == null ? null : categoryLink.text().strip();
-        String timestamp = HtmlParsing.requireFirst(row, "span.timestamp", SOURCE_CODE).text();
-        return new ParsedPost(postNo, title, PriceExtractor.extract(title), POST_URL_PREFIX + postNo,
-                categoryId, categoryName, SiteTime.fromFull(timestamp));
+        return posts;
     }
 }

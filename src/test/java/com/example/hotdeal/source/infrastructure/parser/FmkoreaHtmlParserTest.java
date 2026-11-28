@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.example.hotdeal.source.domain.ParsedPost;
 import com.example.hotdeal.support.Fixtures;
 
+/** 펨코 목록 파싱 (저장된 실제 응답 사용). */
 class FmkoreaHtmlParserTest {
 
     // 샘플을 받은 시각: 한국 시간 2026-11-28 20:30

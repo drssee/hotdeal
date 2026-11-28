@@ -10,6 +10,7 @@ import com.example.hotdeal.setting.domain.Setting;
 import com.example.hotdeal.setting.domain.SettingKey;
 import com.example.hotdeal.setting.infrastructure.SettingRepository;
 
+/** 운영 값 조회·변경 (#11). DB 값이 우선이고, 없으면 코드 기본값을 쓴다. */
 @Service
 public class SettingService {
 
@@ -29,6 +30,7 @@ public class SettingService {
                 .orElse(key.defaultValue());
     }
 
+    /** 정수 설정 값. */
     public int getInt(SettingKey key) {
         return parseInt(key, get(key));
     }

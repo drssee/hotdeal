@@ -8,6 +8,7 @@ import java.util.Arrays;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** 설정 키: 중복 없음, 기본값 형식, 결정된 정책 값. */
 class SettingKeyTest {
 
     @Test

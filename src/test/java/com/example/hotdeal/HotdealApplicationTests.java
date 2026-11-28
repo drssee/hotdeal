@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import com.example.hotdeal.support.IntegrationTest;
 
+/** 애플리케이션이 뜨는지 확인. */
 @IntegrationTest
 class HotdealApplicationTests {
 

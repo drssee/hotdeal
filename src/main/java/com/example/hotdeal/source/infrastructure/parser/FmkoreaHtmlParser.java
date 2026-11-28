@@ -1,6 +1,7 @@
 package com.example.hotdeal.source.infrastructure.parser;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -55,22 +56,24 @@ public class FmkoreaHtmlParser implements PostListParser {
         if (items.isEmpty()) {
             throw new SourceParseException("펨코 목록에서 글을 찾을 수 없음 (차단 페이지일 수 있음)");
         }
-        return items.stream().map(this::toParsedPost).toList();
-    }
-
-    private ParsedPost toParsedPost(Element item) {
-        Element link = HtmlParsing.requireFirst(item, "h3.title a", SOURCE_CODE);
-        String postNo = HtmlParsing.requireGroup(POST_NO, link.attr("href"), SOURCE_CODE);
-        String name = HtmlParsing.requireFirst(link, "span.ellipsis-target", SOURCE_CODE).text().strip();
-        Elements info = item.select(".hotdeal_info a.strong");
-        String title = info.size() > SHOP_INDEX ? "[" + info.get(SHOP_INDEX).text().strip() + "] " + name : name;
-        Long price = info.size() > PRICE_INDEX ? parsePrice(info.get(PRICE_INDEX).text()) : null;
-        Element categoryLink = item.selectFirst("span.category a");
-        String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
-        String categoryName = categoryLink == null ? null : categoryLink.text().strip();
-        String regdate = HtmlParsing.requireFirst(item, "span.regdate", SOURCE_CODE).ownText();
-        return new ParsedPost(postNo, title, price, POST_URL_PREFIX + postNo, categoryId, categoryName,
-                SiteTime.fromHourMinute(regdate, clock));
+        List<ParsedPost> posts = new ArrayList<>();
+        for (Element item : items) {
+            Element link = HtmlParsing.requireFirst(item, "h3.title a", SOURCE_CODE);
+            String postNo = HtmlParsing.requireGroup(POST_NO, link.attr("href"), SOURCE_CODE);
+            String name = HtmlParsing.requireFirst(link, "span.ellipsis-target", SOURCE_CODE).text().strip();
+            Elements info = item.select(".hotdeal_info a.strong");
+            String title = info.size() > SHOP_INDEX
+                    ? "[" + info.get(SHOP_INDEX).text().strip() + "] " + name
+                    : name;
+            Long price = info.size() > PRICE_INDEX ? parsePrice(info.get(PRICE_INDEX).text()) : null;
+            Element categoryLink = item.selectFirst("span.category a");
+            String categoryId = HtmlParsing.optionalGroup(CATEGORY_ID, categoryLink, "href");
+            String categoryName = categoryLink == null ? null : categoryLink.text().strip();
+            String regdate = HtmlParsing.requireFirst(item, "span.regdate", SOURCE_CODE).ownText();
+            posts.add(new ParsedPost(postNo, title, price, POST_URL_PREFIX + postNo, categoryId, categoryName,
+                    SiteTime.fromHourMinute(regdate, clock)));
+        }
+        return posts;
     }
 
     /** "30,700원" → 30700, "무료" → 0, 그 외("다양", "$349")는 확실하지 않아 null. */

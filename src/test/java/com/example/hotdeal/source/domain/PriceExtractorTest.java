@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.DisplayName;
 
+/** 제목에서 가격 추출. */
 class PriceExtractorTest {
 
     @ParameterizedTest(name = "{0} → {1}")

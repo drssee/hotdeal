@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.example.hotdeal.post.domain.Post;
 
+/** 수집 글 조회. 저장은 {@code PostInsertRepository}가 한다. */
 public interface PostRepository extends JpaRepository<Post, Long> {
 
     Optional<Post> findBySourceIdAndExternalId(Long sourceId, String externalId);

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import com.example.hotdeal.source.domain.ParsedPost;
 import com.example.hotdeal.support.Fixtures;
 
+/** 루리웹 모바일 목록 파싱 (저장된 실제 응답 사용). */
 class RuliwebHtmlParserTest {
 
     // 샘플을 받은 시각: 한국 시간 2026-11-28 20:30

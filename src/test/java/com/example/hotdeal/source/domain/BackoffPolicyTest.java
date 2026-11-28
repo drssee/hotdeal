@@ -7,6 +7,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** 폴링 백오프 간격 계산. */
 class BackoffPolicyTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");

@@ -10,10 +10,12 @@ import org.springframework.data.repository.query.Param;
 
 import com.example.hotdeal.source.domain.Source;
 
+/** 소스 조회. */
 public interface SourceRepository extends JpaRepository<Source, Long> {
 
     Optional<Source> findByCode(String code);
 
+    /** 켜져 있고 다음 폴링 시각이 지난 소스. */
     @Query("""
             select s from Source s
             where s.enabled = true and (s.nextPollAt is null or s.nextPollAt <= :now)
